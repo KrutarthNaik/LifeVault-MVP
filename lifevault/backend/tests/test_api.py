@@ -1,9 +1,11 @@
 import base64
+import atexit
 import os
 import secrets
 import pyotp
 import hashlib
 from pathlib import Path
+import tempfile
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -12,7 +14,9 @@ from sqlalchemy.pool import StaticPool
 # Configure secrets before importing app modules.
 os.environ["STORAGE_ENCRYPTION_KEY"] = base64.b64encode(secrets.token_bytes(32)).decode()
 os.environ["JWT_SECRET"] = "test-secret-that-is-long-enough-for-unit-tests"
-os.environ["STORAGE_DIR"] = str(Path(__file__).resolve().parents[1] / ".test-storage")
+_TEST_STORAGE = tempfile.TemporaryDirectory(prefix="lifevault-backend-tests-")
+atexit.register(_TEST_STORAGE.cleanup)
+os.environ["STORAGE_DIR"] = _TEST_STORAGE.name
 
 from app.main import app
 from app.database import Base, get_db

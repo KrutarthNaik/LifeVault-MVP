@@ -30,11 +30,11 @@ Every item gives current status, reusable code, files/modules, dependencies, imp
 ## P0 — Critical security issues and blockers
 
 ### P0.1 Safe backend test isolation
-- **Status:** PARTIALLY IMPLEMENTED.
+- **Status:** COMPLETED — 2026-11-29 (test storage isolation; see implementation note in IMPLEMENTATION_STATUS.md).
 - **Reuse/files:** Existing in-memory SQLite API fixture; backend/tests/test_api.py, backend/tests/test_desktop_agent.py, test configuration.
 - **Depends on:** None; prerequisite for backend test execution.
 - **Steps:** Move blob/signing artifacts to unique temp directories; ensure cleanup only touches generated paths; document isolated invocation.
-- **Tests/acceptance:** Run API and agent suites twice; assert backend/data, backend/storage and pre-existing .test-storage are unchanged; deterministic pass.
+- **Tests/acceptance:** SATISFIED. API and agent suites passed twice with isolated temp storage; before/after hashes of backend/data, backend/storage and pre-existing .test-storage matched. Temp test storage was removed at process exit.
 - **Complexity:** Low. **Priority:** P0.
 
 ### P0.2 Explicit versioned database migrations

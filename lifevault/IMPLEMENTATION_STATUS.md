@@ -128,9 +128,15 @@ Maturity assessment: **feature-rich prototype / early MVP**, with substantial ap
 ### Results in this audit
 
 - **Web:** `npm test` — PASS, 3 tests passed, 0 failed.
-- **Backend:** NOT RUN. The test module sets storage to `backend/.test-storage`; that directory already contains encrypted artifacts. Running the suite would write into that existing persistent directory. Safe isolation was not available without modifying/copying test setup, so it was not run.
+- **Backend:** `python -m pytest -q tests` — PASS, 18 passed (20.44s). Repeated with cache disabled: `python -m pytest -q -p no:cacheprovider tests` — PASS, 18 passed (9.54s). Both runs used unique temporary storage and removed it at process exit. SHA-256 inventory of `backend/data`, `backend/storage` and the pre-existing `backend/.test-storage` was identical before and after. The first invocation reported an existing pytest-cache permission warning; the second disabled the cache and passed with only the Starlette/httpx deprecation warning.
 - **Mobile:** NOT RUN. Flutter tests were not invoked; platform host projects are absent and running Flutter may create build/tool artifacts. No test result is inferred.
 - **Web build:** NOT RUN; not required for the safe test run and would write into the existing `web/dist` directory.
+
+### Audit follow-up: P0.1 test isolation
+
+- **Status:** COMPLETED. `backend/tests/test_api.py` now assigns a unique `tempfile.TemporaryDirectory` to `STORAGE_DIR` before importing the app and registers cleanup for that generated directory only. The API and desktop-agent suites passed twice, and protected data inventories remained unchanged.
+- **Files changed:** `backend/tests/test_api.py` (test fixture only). No application source, database schema, backup data or encrypted artifact was modified.
+- **Remaining limitation:** The first test run encountered a write-permission warning for the existing `.pytest_cache`; repeat execution with `-p no:cacheprovider` passed. The Starlette/httpx TestClient deprecation warning remains unrelated to this work package.
 
 ### Risks and documentation drift
 

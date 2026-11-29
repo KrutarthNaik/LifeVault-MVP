@@ -38,11 +38,12 @@ Every item gives current status, reusable code, files/modules, dependencies, imp
 - **Complexity:** Low. **Priority:** P0.
 
 ### P0.2 Explicit versioned database migrations
-- **Status:** PARTIALLY IMPLEMENTED.
+- **Status:** PARTIALLY IMPLEMENTED — BLOCKED after disposable inventory (2026-11-29). No schema or migration changes made; see P0.2 findings in IMPLEMENTATION_STATUS.md.
 - **Reuse/files:** SQLAlchemy models and Alembic history; backend/alembic/versions, env.py, backend/app/models.py, database.py, deployment startup.
-- **Depends on:** P0.1; schema inventory for fresh and representative SQLite/Postgres databases.
-- **Steps:** Design explicit transitions from actual baseline; add forward schema changes without rewriting user rows; document downgrade limitations and backup procedure.
-- **Tests/acceptance:** Fresh DB and every supported existing revision upgrade to head; rows, indexes and constraints preserved; repeat upgrade safe. All tests disposable.
+- **Depends on:** P0.1 (complete); still requires representative legacy SQLite/PostgreSQL schema inventory and a decision on how to preserve the existing revision IDs while making their behavior reliable.
+- **Inventory evidence:** Fresh SQLite upgraded sequentially through all four revisions; 18 tables and columns match model metadata; one Alembic head; `alembic check` reports no drift. `downgrade base` fails on SQLite at 20261123 because `run_status` is dropped while its index exists. Existing startup also runs `create_all` and SQLite-only ALTERs outside Alembic.
+- **Remaining steps:** First design a safe, forward-only path for known unversioned legacy schemas; correct/document rollback only where safe without silently invalidating applied history; replace startup schema mutation with migration enforcement only after compatibility is demonstrated; add disposable row-preservation and PostgreSQL tests.
+- **Tests/acceptance:** Fresh upgrade and model comparison pass. Existing-row upgrade, PostgreSQL behavior, repeat-forward upgrade and safe rollback are NOT VERIFIED; package remains blocked until those criteria are satisfied. Never test on project data directories.
 - **Complexity:** High. **Priority:** P0. **Risk:** Schema/data loss.
 
 ### P0.3 Rate limiting and abuse controls

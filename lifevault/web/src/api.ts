@@ -163,8 +163,8 @@ export const api = {
     const r = await fetch(`${API_BASE}/backups/${item.id}/download`, {headers:{Authorization:`Bearer ${token}`}});
     if (!r.ok) { let msg='Download failed'; try {msg=(await r.json()).detail || msg;} catch {} throw new Error(msg); }
     let bytes=new Uint8Array(await r.arrayBuffer());
-    if(item.client_encrypted){if(!vaultKey)throw new Error('Unlock the vault before restoring this file');if(bytes.length<28)throw new Error('Encrypted backup is invalid');const key=await crypto.subtle.importKey('raw',new Uint8Array(vaultKey),'AES-GCM',false,['decrypt']);bytes=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12)},key,bytes.slice(12)));}
-    if(bytes.byteLength!==item.size_bytes)throw new Error('Restored file size does not match the saved backup');
+    if(item.client_encrypted){if(bytes.byteLength!==item.size_bytes)throw new Error('Downloaded encrypted backup size does not match the saved backup');if(!vaultKey)throw new Error('Unlock the vault before restoring this file');if(bytes.length<28)throw new Error('Encrypted backup is invalid');const key=await crypto.subtle.importKey('raw',new Uint8Array(vaultKey),'AES-GCM',false,['decrypt']);bytes=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12)},key,bytes.slice(12)));}
+    else if(bytes.byteLength!==item.size_bytes)throw new Error('Restored file size does not match the saved backup');
     const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes.slice().buffer)),b=>b.toString(16).padStart(2,'0')).join('');
     if(digest!==item.sha256)throw new Error('Restored file checksum does not match the saved backup');
     return {bytes,sha256:digest,blob:new Blob([bytes],{type:item.content_type})};

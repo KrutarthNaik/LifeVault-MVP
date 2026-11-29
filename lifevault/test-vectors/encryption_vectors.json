@@ -1,0 +1,32 @@
+{
+  "warning": "TEST ONLY. Synthetic key material, passphrase, nonces, and plaintext. Never use in production.",
+  "file_aes_gcm": {
+    "algorithm": "AES-256-GCM",
+    "key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+    "nonce_hex": "fbfff0f1f2f3f4f5f6f7f8f9",
+    "plaintext_utf8": "LifeVault synthetic crypto vector\n",
+    "ciphertext_hex": "3d1626fd8d855a383958ac2de42d3780b637b911094244311a1d32f45316133ed8af",
+    "tag_hex": "0ee3cfbe1148a52d7837484032387113",
+    "framed_hex": "fbfff0f1f2f3f4f5f6f7f8f93d1626fd8d855a383958ac2de42d3780b637b911094244311a1d32f45316133ed8af0ee3cfbe1148a52d7837484032387113",
+    "plaintext_sha256": "0bb2ef906eb50cdbefe526a67c9210bef5b6abb3f37a885c82ce4650540bb366"
+  },
+  "vault_envelope_v1": {
+    "passphrase": "vector-only-passphrase",
+    "salt_hex": "f0fffefdfcfbfaf9f8f7f6f5f4f3f2f1",
+    "kdf": "PBKDF2-HMAC-SHA-256",
+    "iterations": 600000,
+    "derived_key_hex": "50e0625d0964acd6729b64eda7474ec9425da6ee0049795986c3673308bbbfde",
+    "iv_hex": "fefdfcfbfaf9f8f7f6f5f4f3",
+    "wrapped_vault_key_ciphertext_hex": "1e89c5c725a067cf36cefc9b21396309c61b7cf738e6918ed8f9a52d3bdced44",
+    "tag_hex": "c910b154d8461613eed90f60dadf70e2",
+    "web": {
+      "envelope": "/v38+/r5+Pf29fTz.HonFxyWgZ882zvybITljCcYbfPc45pGO2PmlLTvc7UTJELFU2EYWE+7ZD2Da33Di",
+      "salt": "8P/+/fz7+vn49/b19PPy8Q=="
+    },
+    "mobile": {
+      "envelope": "_v38-_r5-Pf29fTz.HonFxyWgZ882zvybITljCcYbfPc45pGO2PmlLTvc7UTJELFU2EYWE-7ZD2Da33Di",
+      "salt": "8P_-_fz7-vn49_b19PPy8Q"
+    },
+    "fingerprint_sha256": "630dcd2966c4336691125448bbb25b4ff412a49c732db2c8abc1b8581bd710dd"
+  }
+}

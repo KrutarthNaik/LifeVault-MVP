@@ -78,7 +78,7 @@
 | Resumable legacy upload, incomplete session | Raw chunks in storage before completion | Raw plaintext bytes in incomplete chunks | Client does not encrypt in legacy path | At-rest guarantee does not cover pre-completion chunks in inspected code |
 | Encrypted local export | Stored `LV1` blob plus manifest | API creates archive; recipient still needs server key for outer layer | No documented independent importer or bundled key/envelope | Export alone is not proven restorable outside the service |
 
-**Compatibility verdict:** intended web/mobile AES-GCM file primitives match, but no interoperability evidence exists; envelope serialization has a concrete encoding difference; the web restore size check is inconsistent with backend stored size for client-encrypted objects. Legacy server-only backup behavior is distinct and must remain distinguishable by metadata. Do not change formats or rotate keys until existing blobs and envelope migration behavior are assessed.
+**Compatibility verdict:** web AES-GCM file framing matched the deterministic vector and decrypted the mobile framing in Node WebCrypto. The web envelope parser also recovered the key from both serialized vector variants. Flutter-side confirmation remains unexecuted, so full cross-client compatibility is not established. The envelope strings differ because web uses standard Base64 and mobile uses unpadded Base64URL; preserve both formats. The web restore size check is inconsistent with backend stored size for client-encrypted objects and the focused test confirms rejection. Legacy server-only backup behavior is distinct and must remain distinguishable by metadata. Do not change formats or rotate keys until existing blobs and envelope migration behavior are assessed.
 
 ## Client/server responsibilities
 
@@ -97,4 +97,11 @@
 7. Resolve/verify client-encrypted size semantics, resumable raw-chunk exposure, and key-rotation behavior using disposable test fixtures before any code or format change.
 8. Test nonce uniqueness for independent files and retry/resume of the same source, without reusing a nonce for different plaintext under the same key.
 
-No tests were run for this threat-model task. Required tests above are outstanding. P0.4 remains **PARTIALLY IMPLEMENTED**.
+### Compatibility verification progress (2026-11-29)
+
+- Added synthetic shared vectors in `test-vectors/encryption_vectors.json`; key, passphrase, salts, nonces and contents are test-only and must never be reused in production.
+- `web/tests/encryption_compat.test.mjs`: 3/3 passed. These exercise the existing web API functions for deterministic file framing/decryption, wrong-key and tag-tamper rejection, both web/mobile envelope strings with web recovery, and the restore-size mismatch using a mocked download response.
+- `mobile/test/encryption_compat_test.dart` contains matching AES-GCM and envelope vectors, both envelope encodings, wrong-key/passphrase and nonce/tag/ciphertext tamper cases. NOT RUN: Flutter SDK is unavailable in the environment.
+- Backend tests added in `backend/tests/test_api.py` cover client ciphertext remaining opaque after server-layer download/verification and a legacy incomplete chunk being raw before completion, wrapped with `LV1` after completion, and deleted on successful completion. NOT RUN: pytest collection fails because `pyotp` is unavailable; no dependency was installed. Source inspection confirms the same behavior.
+- **28-byte issue confirmed:** source records the uploaded encrypted payload length as `BackupItem.size_bytes`; AES-GCM client framing adds a 12-byte nonce and 16-byte tag; the existing web restore checks decrypted length against that encrypted length. The actual web restore test rejects this valid synthetic ciphertext with the encrypted metadata length and succeeds when given plaintext length. No production behavior was changed.
+- Full cross-client verification, mobile recovery, backend integration, legacy restore, server-opacity and nonce lifecycle criteria remain outstanding. P0.4 remains **PARTIALLY IMPLEMENTED**.

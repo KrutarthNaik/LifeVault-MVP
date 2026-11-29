@@ -4,6 +4,7 @@ import os
 import secrets
 import pyotp
 import hashlib
+import json
 from pathlib import Path
 import tempfile
 from fastapi.testclient import TestClient
@@ -382,6 +383,94 @@ def test_resumable_client_encrypted_upload():
     )
     assert completed.status_code == 200
     assert completed.json()["client_encrypted"] is True
+
+
+def test_incomplete_legacy_resumable_chunk_is_raw_then_wrapped_on_completion():
+    from app.models import BackupItem, UploadSession
+    from app.storage import get_storage
+
+    email = f"legacy-chunk-{secrets.token_hex(4)}@example.com"
+    registered = client.post("/api/v1/auth/register", json={
+        "email": email,
+        "password": "A-long-test-password-123",
+    })
+    assert registered.status_code == 201
+    token = registered.json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+    plaintext = b"synthetic legacy plaintext chunk"
+
+    session = client.post("/api/v1/backups/upload-sessions", headers=headers, json={
+        "filename": "legacy.txt",
+        "category": "documents",
+        "content_type": "text/plain",
+        "size_bytes": len(plaintext),
+        "chunk_bytes": 65536,
+    })
+    assert session.status_code == 200
+    upload_id = session.json()["upload_id"]
+    uploaded = client.put(
+        f"/api/v1/backups/upload-sessions/{upload_id}/chunks/0",
+        headers=headers,
+        files={"file": ("chunk.bin", plaintext, "application/octet-stream")},
+    )
+    assert uploaded.status_code == 200
+
+    db = TestingSessionLocal()
+    try:
+        record = db.get(UploadSession, upload_id)
+        assert record is not None
+        temporary_key = f"{record.storage_key}/00000000"
+    finally:
+        db.close()
+    storage = get_storage()
+    assert storage.get(temporary_key) == plaintext
+
+    completed = client.post(f"/api/v1/backups/upload-sessions/{upload_id}/complete", headers=headers, json={})
+    assert completed.status_code == 200
+    assert completed.json()["client_encrypted"] is False
+    assert not storage.exists(temporary_key)
+    db = TestingSessionLocal()
+    try:
+        backup = db.get(BackupItem, completed.json()["id"])
+        assert backup is not None
+        storage_key = backup.storage_key
+    finally:
+        db.close()
+    stored_object = storage.get(storage_key)
+    assert stored_object.startswith(b"LV1")
+    restored = client.get(f"/api/v1/backups/{completed.json()['id']}/download", headers=headers)
+    assert restored.status_code == 200
+    assert restored.content == plaintext
+
+
+def test_client_encrypted_vector_remains_opaque_through_server_storage_layer():
+    vectors_path = Path(__file__).resolve().parents[2] / "test-vectors" / "encryption_vectors.json"
+    vectors = json.loads(vectors_path.read_text(encoding="utf-8"))
+    vector = vectors["file_aes_gcm"]
+    ciphertext = bytes.fromhex(vector["framed_hex"])
+    registered = client.post("/api/v1/auth/register", json={
+        "email": f"opaque-vector-{secrets.token_hex(4)}@example.com",
+        "password": "A-long-test-password-123",
+    })
+    assert registered.status_code == 201
+    headers = {"Authorization": f"Bearer {registered.json()['access_token']}"}
+    uploaded = client.post(
+        "/api/v1/backups",
+        headers=headers,
+        data={
+            "category": "documents",
+            "client_encrypted": "true",
+            "plaintext_sha256": vector["plaintext_sha256"],
+        },
+        files={"file": ("synthetic.txt", ciphertext, "application/octet-stream")},
+    )
+    assert uploaded.status_code == 201
+    downloaded = client.get(f"/api/v1/backups/{uploaded.json()['id']}/download", headers=headers)
+    assert downloaded.status_code == 200
+    assert downloaded.content == ciphertext
+    verified = client.post(f"/api/v1/backups/{uploaded.json()['id']}/verify", headers=headers)
+    assert verified.status_code == 200
+    assert verified.json()["verified"] is True
 
 
 def test_pending_upload_listing_cancel_and_vault_envelope():

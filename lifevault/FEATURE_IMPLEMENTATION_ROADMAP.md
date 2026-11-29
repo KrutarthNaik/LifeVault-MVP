@@ -56,11 +56,12 @@ Every item gives current status, reusable code, files/modules, dependencies, imp
 - **Complexity:** Medium. **Priority:** P0. **Risk:** Misconfiguration can lock users out or enable denial of service.
 
 ### P0.4 Encryption claims and vault recovery assurance
-- **Status:** PARTIALLY IMPLEMENTED.
+- **Status:** PARTIALLY IMPLEMENTED — threat model and compatibility trace documented 2026-11-29; verification criteria remain open (see `docs/ENCRYPTION_THREAT_MODEL.md` and P0.4 findings in `IMPLEMENTATION_STATUS.md`).
 - **Reuse/files:** WebCrypto in web/src/api.ts; Flutter crypto in mobile/lib/main.dart; AES-GCM in backend/app/security.py; envelope backend/app/routers/vault.py; README.md and docs/SECURITY.md.
-- **Depends on:** Written threat model and explicit legacy server-only vs client-encrypted upload matrix.
-- **Steps:** Trace all upload/download paths; verify envelope unlock and cross-client format; document server visibility; assess old blobs before any crypto change.
-- **Tests/acceptance:** Shared test vectors across promised clients; wrong key fails closed; server cannot decrypt client ciphertext; legacy path limitations stated.
+- **Depends on:** Threat model and legacy/server-only vs client-encrypted matrix are complete. Remaining work requires shared web/mobile test vectors and isolated fixtures; do not depend on P0.2 schema changes.
+- **Completed analysis:** Traced web, mobile, backend at-rest, envelope, legacy direct upload, client-encrypted upload/download and resumable paths; documented metadata visibility and key recovery/rotation limitations. No crypto behavior or artifacts changed.
+- **Remaining steps:** Add shared cross-client vectors; verify envelope encoding/recovery in both directions; test wrong-key/tamper rejection and server inability to decrypt inner ciphertext; test legacy restore; resolve and verify client-encrypted size semantics, incomplete raw chunk exposure, nonce lifecycle and envelope rotation before any crypto change. Reconcile broad security claims after test evidence.
+- **Tests/acceptance:** NOT SATISFIED. No runtime tests were run for this documentation task. Require cross-client envelope/file round-trips, wrong-key/tamper failure, nonce/tag validation, server opacity, legacy restoration and vault recovery tests. Mark IMPLEMENTED only after these pass and existing backup compatibility is evidenced.
 - **Complexity:** High. **Priority:** P0. **Risk:** Key errors can make backups unrecoverable.
 
 ### P0.5 Session and account recovery controls

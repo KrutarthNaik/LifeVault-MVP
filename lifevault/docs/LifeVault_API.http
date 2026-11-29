@@ -1,0 +1,47 @@
+### Health
+GET http://localhost:8000/health
+
+### Register (save access_token from response)
+POST http://localhost:8000/api/v1/auth/register
+Content-Type: application/json
+
+{
+  "email": "demo@example.com",
+  "password": "replace-with-a-long-password"
+}
+
+### Login
+POST http://localhost:8000/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "email": "demo@example.com",
+  "password": "replace-with-a-long-password"
+}
+
+### Current user
+GET http://localhost:8000/api/v1/auth/me
+Authorization: Bearer YOUR_ACCESS_TOKEN
+
+### Register a device
+POST http://localhost:8000/api/v1/devices
+Authorization: Bearer YOUR_ACCESS_TOKEN
+Content-Type: application/json
+
+{
+  "name": "My Android phone",
+  "platform": "android"
+}
+
+### Backup list
+GET http://localhost:8000/api/v1/backups
+Authorization: Bearer YOUR_ACCESS_TOKEN
+
+### Backup summary
+GET http://localhost:8000/api/v1/backups/summary
+Authorization: Bearer YOUR_ACCESS_TOKEN
+
+### Upload sample file (use curl or the web/mobile client for multipart)
+# curl -X POST http://localhost:8000/api/v1/backups \
+#   -H "Authorization: Bearer YOUR_ACCESS_TOKEN" \
+#   -F "category=documents" -F "file=@sample.pdf"

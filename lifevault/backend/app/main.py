@@ -6,11 +6,16 @@ from .config import settings
 from .database import Base, engine, ensure_sqlite_schema
 from .rate_limit import RateLimitMiddleware, rate_limiter
 from .routers import auth, devices, backups, launch, security, vault, file_history, restore_workflows
-from .startup import validate_production_configuration, validate_storage_startup
+from .startup import (
+    validate_production_configuration,
+    validate_rate_limit_worker_configuration,
+    validate_storage_startup,
+)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    validate_rate_limit_worker_configuration()
     Path(settings.storage_dir).mkdir(parents=True, exist_ok=True)
     Base.metadata.create_all(bind=engine)
     ensure_sqlite_schema()

@@ -7,11 +7,11 @@
 
 ## Section 1: Executive Summary
 
-This repository is a broad MVP with working-looking end-to-end paths for account access, encrypted file backup, mobile native records, file snapshots/history, restore workflows and Windows/macOS desktop scheduled backup. Many core code paths have automated tests, but the tests were not run here. Device/OS integration, deployment configuration and production security need hands-on validation. Documentation is materially stale in places and should not be treated as the implementation source of truth.
+This repository is a broad MVP with working-looking end-to-end paths for account access, encrypted file backup, mobile native records, file snapshots/history, restore workflows and Windows/macOS desktop scheduled backup. Focused test results from the audit and follow-up implementation sessions are recorded in Section 7. Device/OS integration, deployment configuration and production security need hands-on validation. Documentation is materially stale in places and should not be treated as the implementation source of truth.
 
-**Feature inventory: 60 audited items** (counted as the rows in Sections 2–5): **18 IMPLEMENTED, 26 PARTIALLY IMPLEMENTED, 11 NOT IMPLEMENTED, 5 NEEDS VERIFICATION.** “Implemented” means code and application integration were both found; it is not a production-readiness claim.
+**Feature inventory: 60 audited items** (counted as the rows in Sections 2–5): **19 IMPLEMENTED, 25 PARTIALLY IMPLEMENTED, 11 NOT IMPLEMENTED, 5 NEEDS VERIFICATION.** “Implemented” means code and application integration were both found; it is not a production-readiness claim.
 
-Maturity assessment: **feature-rich prototype / early MVP**, with substantial application logic but incomplete platform packaging, operational assurance, integration tests and production hardening. This is a static audit; only the web unit suite was executed. No broad runtime or device-level correctness claim is made.
+Maturity assessment: **feature-rich prototype / early MVP**, with substantial application logic but incomplete platform packaging, operational assurance, integration tests and production hardening. The audit itself was static; targeted follow-up tests are recorded below. No broad runtime or device-level correctness claim is made.
 
 ### Repository structure
 
@@ -47,6 +47,7 @@ Maturity assessment: **feature-rich prototype / early MVP**, with substantial ap
 | Recoverable deletion tombstones | Explicit current-file removal records deletion version; older version download/restore remains possible until retention expiration. | `backend/app/routers/file_history.py` (`tombstone_file`, `restore_file_version`) |
 | Selective web restore and signed migration report | Web restore workflow records per-item status, SHA, destination confirmation and report; signing/verification routes exist. | `backend/app/routers/restore_workflows.py`, `launch.py`, `report_signing.py`; `web/src/App.tsx`, `api.ts` |
 | Mobile VCF/ICS parsing and export | Parser validates records/events, selects subsets and preserves source properties/timezones/alarms in selected exports. | `web/src/interchange.js`; `mobile/lib/main.dart`; tests in `web/tests/interchange.test.mjs` |
+| Rate limiting / abuse prevention | Thread-safe process-local middleware enforces configurable per-user/client and endpoint-group limits; login, registration, recovery, MFA and resource-intensive operations return HTTP 429 with Retry-After when exceeded. The supported Docker deployment is constrained to one API worker and one Compose instance. | Startup rejects common multi-worker environment settings; Docker pins one Uvicorn worker and Compose prevents scaling the named API service. Counters reset on restart; horizontal/custom deployments must enforce the same single-process constraint or add shared storage. | `backend/app/rate_limit.py`; `backend/app/config.py`; `backend/app/startup.py`; `backend/app/main.py`; `backend/Dockerfile`; `docker-compose.yml` |
 
 ## Section 3: Partially Implemented Features
 
@@ -77,7 +78,6 @@ Maturity assessment: **feature-rich prototype / early MVP**, with substantial ap
 | Native platform builds | Flutter application source/dependencies present. | Android and iOS host projects absent; no checked-in desktop Flutter host support. App build/install cannot be completed from repository alone without generating/configuring hosts. | `mobile/`; `mobile/ANDROID_MANIFEST_NOTES.md`; `mobile/IOS_MIGRATION_NOTES.md` |
 | Error handling/notifications | UI and API surface errors, runner persists last error/run status. | No push/email notifications for stale or failed backups; error handling is not centrally monitored or user-alerted. | `web/src/App.tsx`; `mobile/lib/main.dart`; `backend/app/desktop_agent/runner.py` |
 | Desktop security | Per-agent random credential, hashed server-side, revocation, OS credential storage logic. | Agent token lifecycle, local endpoint TLS, credential theft threat model and Windows/macOS lifecycle unverified; desktop credential has no narrowly scoped per-schedule permission. | `backend/app/routers/launch.py`; `backend/app/desktop_agent/` |
-| Rate limiting / abuse prevention | Thread-safe process-local middleware limits anonymous clients by IP and valid bearer-authenticated requests by user subject; auth, MFA and expensive backup routes have tighter configurable buckets. | Counters are not shared between workers/instances or preserved across restarts. X-Forwarded-For is honored only when the connecting peer matches an explicitly configured trusted proxy CIDR. | `backend/app/rate_limit.py`; `backend/app/config.py`; `backend/app/main.py` |
 
 ## Section 4: Not Implemented Features
 
@@ -107,12 +107,12 @@ Maturity assessment: **feature-rich prototype / early MVP**, with substantial ap
 
 ## Section 6: Module-wise Assessment
 
-- **Backend — PARTIALLY IMPLEMENTED:** Extensive FastAPI routes for auth/security, devices, upload, snapshots, restore, migration and agents. Ownership checks and storage abstractions are visible. Rate limiting is process-local; memory-based upload/download, broad reliance on dictionary request payloads, and unverified production route behavior remain.
+- **Backend — PARTIALLY IMPLEMENTED:** Extensive FastAPI routes for auth/security, devices, upload, snapshots, restore, migration and agents. Ownership checks and storage abstractions are visible. Rate limiting is implemented for the enforced single-worker/single-instance deployment; memory-based upload/download, broad reliance on dictionary request payloads, and unverified production route behavior remain.
 - **Web — PARTIALLY IMPLEMENTED:** React dashboard integrates numerous backend workflows and WebCrypto client-side encryption. Web unit tests cover only VCF/ICS parsing/export; no component, API integration or browser test suite. Browser token is in session storage; browser has no background folder access.
 - **Mobile — PARTIALLY IMPLEMENTED:** Flutter app has file/media, client encryption, resumable queue, contacts/calendar, restore and secure token storage. Host projects and manifests absent; no test execution; snapshot history integration caveat and no OS background execution.
 - **Desktop agent — PARTIALLY IMPLEMENTED:** Windows/macOS agent and scheduling flows have code and unit tests. No Linux support; installation/runtime conditions and real-machine integration unverified; no automatic source deletion detection.
 - **Database — PARTIALLY IMPLEMENTED:** SQLAlchemy models cover accounts, devices, backups, snapshots, history, MFA, agents and restore reports; SQLite and PostgreSQL URLs supported. Migration baseline is a no-op and later create-all migrations warrant proper migration review.
-- **Security — PARTIALLY IMPLEMENTED:** Argon2, JWT ownership checks, AES-GCM at rest, client encryption, recovery envelope, MFA, password-recovery lockout, process-local rate limits and signed reports exist. No independent review, shared multi-worker rate limits, hardened browser session model, malware scanning, key-rotation proof, or full operational controls. README and docs disagree about end-to-end encryption status.
+- **Security — PARTIALLY IMPLEMENTED:** Argon2, JWT ownership checks, AES-GCM at rest, client encryption, recovery envelope, MFA, password-recovery lockout, rate limits and signed reports exist. Rate limits rely on a single API process; no independent review, hardened browser session model, malware scanning, key-rotation proof, or full operational controls. README and docs disagree about end-to-end encryption status.
 - **Deployment — PARTIALLY IMPLEMENTED:** Docker/Compose/PostgreSQL/S3 and production startup checks exist. Compose serves Vite dev mode and requires secret provisioning; no TLS ingress, monitoring, alerting or verified DR process.
 
 ## Section 7: Testing and Code Quality
@@ -131,7 +131,7 @@ Maturity assessment: **feature-rich prototype / early MVP**, with substantial ap
 - **Backend:** `python -m pytest -q tests` — PASS, 18 passed (20.44s). Repeated with cache disabled: `python -m pytest -q -p no:cacheprovider tests` — PASS, 18 passed (9.54s). Both runs used unique temporary storage and removed it at process exit. SHA-256 inventory of `backend/data`, `backend/storage` and the pre-existing `backend/.test-storage` was identical before and after. The first invocation reported an existing pytest-cache permission warning; the second disabled the cache and passed with only the Starlette/httpx deprecation warning.
 - **Mobile:** NOT RUN. Flutter tests were not invoked; platform host projects are absent and running Flutter may create build/tool artifacts. No test result is inferred.
 - **Web build:** NOT RUN; not required for the safe test run and would write into the existing `web/dist` directory.
-- **P0.3 focused rate-limit/API tests:** `python -m pytest -q -p no:cacheprovider tests/test_rate_limit.py tests/test_api.py::test_login_rate_limit_returns_retry_after tests/test_api.py::test_register_upload_list_verify_download` — PASS, 6 passed. One Starlette/httpx TestClient deprecation warning. Test storage used the P0.1 temporary fixture. SHA-256 inventory of `backend/data`, `backend/storage` and `.test-storage` matched before and after.
+- **P0.3 focused rate-limit/API tests:** `python -m pytest -q -p no:cacheprovider tests/test_rate_limit.py tests/test_api.py::test_login_rate_limit_returns_retry_after tests/test_api.py::test_register_upload_list_verify_download` — PASS, 9 passed. One Starlette/httpx TestClient deprecation warning. Test storage used the P0.1 temporary fixture. SHA-256 inventory of `backend/data`, `backend/storage` and `.test-storage` matched before and after.
 
 ### Audit follow-up: P0.1 test isolation
 
@@ -141,11 +141,12 @@ Maturity assessment: **feature-rich prototype / early MVP**, with substantial ap
 
 ### P0.3 rate-limiting implementation
 
-- **Status:** PARTIALLY IMPLEMENTED. Added thread-safe, bounded, expiring fixed-window counters and ASGI middleware. Defaults: anonymous 120/minute, authenticated 300/minute, login 10/minute, registration 5/hour, recovery 5/hour, MFA 10/5 minutes, resource-intensive operations 30/minute. Limits/windows and counter capacity are configurable through Settings environment variables. Over-limit requests receive generic HTTP 429 and `Retry-After`.
+- **Status:** IMPLEMENTED for the supported single-worker/single-instance deployment. Added thread-safe, bounded, expiring fixed-window counters and ASGI middleware. Defaults: anonymous 120/minute, authenticated 300/minute, login 10/minute, registration 5/hour, recovery 5/hour, MFA 10/5 minutes, resource-intensive operations 30/minute. Limits/windows and counter capacity are configurable through Settings environment variables. Over-limit requests receive generic HTTP 429 and `Retry-After`.
 - **Identity/proxy behavior:** Valid signed bearer tokens use the token subject for per-user buckets. Unauthenticated requests use the socket peer IP. X-Forwarded-For is ignored unless the peer matches a configured trusted proxy CIDR (`TRUSTED_PROXY_IPS`); the trusted chain is walked from the peer inward. Agent requests remain IP-limited because the credential does not encode a verifiable owner claim at middleware time.
-- **Files changed:** `backend/app/rate_limit.py` (new), `backend/app/config.py`, `backend/app/main.py`, `backend/tests/test_rate_limit.py` (new), `backend/tests/test_api.py`, plus this status document and P0.3 in the roadmap.
-- **Verification:** Four focused middleware/unit tests and two actual API tests passed (6 total). Covered threshold/expiry/reset, identity isolation, trusted/untrusted proxy headers, auth 429/Retry-After, per-user/resource limits and existing registration/upload/verify/download behavior.
-- **Limitations / remaining acceptance:** Counters are process-local, so limits reset on restart and are not coordinated across workers or instances. Multi-worker enforcement from P0.3 acceptance is not satisfied; retain PARTIALLY IMPLEMENTED until a shared store is available or deployment is explicitly constrained to one worker. No credentials or OTPs are logged. P0.2 remains BLOCKED and unchanged.
+- **Single-process safeguards:** Startup rejects `WEB_CONCURRENCY`, `UVICORN_WORKERS`, or `GUNICORN_CMD_ARGS` values requesting more than one worker. The Docker image explicitly starts Uvicorn with `--workers 1`; Compose assigns a fixed project-scoped container name so the API service cannot be scaled to multiple containers. Custom deployment commands must run one API worker and one instance.
+- **Files changed:** `backend/app/startup.py`, `backend/app/main.py`, `backend/Dockerfile`, `docker-compose.yml`, `backend/tests/test_rate_limit.py`, plus this status document and P0.3 in the roadmap. Existing middleware/config and API-focused tests from the first P0.3 session are reused.
+- **Verification:** Nine focused middleware/guard/API tests passed. Covered threshold/expiry/reset, identity isolation, trusted/untrusted proxy headers, auth 429/Retry-After and cooldown recovery, single-worker guard rejection/acceptance including application startup, per-user/resource limits and existing registration/upload/verify/download behavior. No credentials or OTPs are logged.
+- **Limitations:** Counters are process-local and reset on restart. Horizontal scaling and custom launchers that bypass the documented worker settings are unsupported; use a shared store before scaling. Agent requests remain IP-limited because middleware cannot safely derive the account from an opaque agent credential. Compose YAML parsing passed with the installed YAML parser; Docker CLI was unavailable, so actual Compose startup/scale rejection was not exercised. P0.2 remains BLOCKED and unchanged.
 
 ### P0.2 migration inventory and safety result
 
@@ -164,7 +165,7 @@ Maturity assessment: **feature-rich prototype / early MVP**, with substantial ap
 3. `GET /backups/migration-plan` in `backend/app/routers/backups.py` advertises Android supported but iOS/Windows/macOS unsupported/planned, despite native integrations and desktop agent code elsewhere.
 4. `docs/ROADMAP.md`, `docs/ARCHITECTURE.md`, `docs/DATA_MODEL.md`, and `docs/IMPLEMENTATION_CHECKLIST.md` describe several features as future or unchecked even though corresponding code exists (snapshots/retention, desktop agent, resumable uploads, MFA, native integrations). Conversely README claims should be verified against actual device integration.
 5. README route list is incomplete and does not represent new security, vault, launch, restore-workflow, snapshot/history and agent routes.
-6. Test counts show substantial API/agent coverage, but static test presence is not evidence of passing tests. Only web tests passed during this audit.
+6. Test counts show substantial API/agent coverage, but static test presence is not evidence of passing tests. Later P0.1/P0.3 focused results are recorded above; other suites remain unverified here.
 7. Migration baseline `20261121_initial.py` has empty upgrade/downgrade. Later migrations use `create_all`; this is a material schema lifecycle risk when upgrading a populated installation.
 
 ## Section 8: Prioritized Implementation Roadmap
@@ -176,7 +177,7 @@ Complexity estimate is relative to the repository as inspected.
 | P0 | Reconcile encryption claims and publish precise upload-path/key recovery guarantees; verify envelope recovery end to end. | Agree supported threat model and formats. | README, docs/security, web, mobile, backend/vault | Medium |
 | P0 | Establish safe isolated backend test storage/database, then run the existing suite and fix failures. | Test fixture configuration. | backend/tests, backend configuration | Low |
 | P0 | Replace empty baseline / create-all migration pattern with explicit versioned schema migrations and test fresh + upgrade paths. | Supported DB versions and migration policy. | backend/alembic, models, deployment | High |
-| P0 | Complete shared multi-worker rate limiting for login, recovery, OTP and upload endpoints. | Select/operate a shared counter store or enforce a single-worker deployment. | backend security, deployment | Medium |
+| P0 | Rate limiting for login, recovery, OTP and upload endpoints (completed for single-worker/single-instance deployment; shared store required before scaling). | Single-process safeguards are in place; use a shared store before horizontal scaling. | backend security, deployment | Medium |
 | P0 | Verify real production restore of database + objects + encryption/signing keys; automate and document repeatable drill. | Isolated staging PostgreSQL/S3 and key policy. | deployment, backend, operations docs | High |
 | P1 | Make migration-plan/platform capability response derive from real supported clients and keep API docs synchronized. | Capability matrix. | backend/backups.py, docs/API, web | Low |
 | P1 | Implement genuine background upload/schedule for mobile or explicitly productize foreground retry behavior. | Android/iOS host setup and OS constraints. | mobile, platform hosts, backend upload sessions | High |
@@ -205,7 +206,7 @@ Complexity estimate is relative to the repository as inspected.
 - [x] Emergency password recovery code
 - [x] TOTP MFA code path
 - [ ] Email verification at registration
-- [x] Process-local rate limiting; shared multi-worker enforcement remains
+- [x] Configurable rate limiting with single-worker/single-instance safeguards; shared counters required before scaling
 - [ ] Profile edits and account deletion lifecycle
 - [ ] Browser hardened session and session revocation UI
 - [ ] Independently validated key rotation and loss recovery

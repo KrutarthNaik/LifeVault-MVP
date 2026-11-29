@@ -5,9 +5,12 @@ import jwt
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from starlette.requests import Request
+import pytest
 
 from app.config import settings
+from app.main import app as lifevault_app
 from app.rate_limit import InMemoryRateLimiter, RateLimitMiddleware, client_ip
+from app.startup import validate_rate_limit_worker_configuration
 
 
 def _config(**overrides):
@@ -84,8 +87,9 @@ def test_counter_limits_expires_and_isolates_identities():
 
 
 def test_authentication_endpoint_returns_429_and_retry_after(caplog):
-    limiter = InMemoryRateLimiter()
-    config = _config(rate_limit_login_requests=1)
+    clock = {"now": 10.0}
+    limiter = InMemoryRateLimiter(clock=lambda: clock["now"])
+    config = _config(rate_limit_login_requests=1, rate_limit_login_window_seconds=5)
     with TestClient(_test_app(config, limiter)) as client:
         assert client.post("/api/v1/auth/login").status_code == 200
         blocked = client.post("/api/v1/auth/login", json={
@@ -97,6 +101,9 @@ def test_authentication_endpoint_returns_429_and_retry_after(caplog):
     assert "request_rate_limited bucket=login" in caplog.text
     assert "secret-password" not in caplog.text
     assert "123456" not in caplog.text
+    clock["now"] = 15.0
+    with TestClient(_test_app(config, limiter)) as client:
+        assert client.post("/api/v1/auth/login").status_code == 200
 
 
 def test_authenticated_limits_are_per_user_and_resource_routes_are_limited(monkeypatch):
@@ -126,3 +133,34 @@ def test_forwarded_ip_is_ignored_unless_peer_is_trusted():
 
     proxied = _request("10.0.0.2", "203.0.113.9, 10.0.0.1")
     assert client_ip(proxied, "10.0.0.0/8") == "203.0.113.9"
+
+
+def test_worker_guard_rejects_multi_worker_environment(monkeypatch):
+    for name in ("WEB_CONCURRENCY", "UVICORN_WORKERS", "GUNICORN_CMD_ARGS"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("WEB_CONCURRENCY", "2")
+    with pytest.raises(RuntimeError, match="exactly one API worker"):
+        validate_rate_limit_worker_configuration()
+
+    monkeypatch.setenv("WEB_CONCURRENCY", "1")
+    monkeypatch.setenv("GUNICORN_CMD_ARGS", "--workers 2")
+    with pytest.raises(RuntimeError, match="exactly one API worker"):
+        validate_rate_limit_worker_configuration()
+
+
+def test_worker_guard_accepts_one_worker_or_unset(monkeypatch):
+    for name in ("WEB_CONCURRENCY", "UVICORN_WORKERS", "GUNICORN_CMD_ARGS"):
+        monkeypatch.delenv(name, raising=False)
+    validate_rate_limit_worker_configuration()
+    monkeypatch.setenv("WEB_CONCURRENCY", "1")
+    monkeypatch.setenv("GUNICORN_CMD_ARGS", "--workers 1")
+    validate_rate_limit_worker_configuration()
+
+
+def test_application_startup_rejects_multiple_workers_before_initialization(monkeypatch):
+    for name in ("WEB_CONCURRENCY", "UVICORN_WORKERS", "GUNICORN_CMD_ARGS"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("WEB_CONCURRENCY", "2")
+    with pytest.raises(RuntimeError, match="exactly one API worker"):
+        with TestClient(lifevault_app):
+            pass

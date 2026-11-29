@@ -47,12 +47,12 @@ Every item gives current status, reusable code, files/modules, dependencies, imp
 - **Complexity:** High. **Priority:** P0. **Risk:** Schema/data loss.
 
 ### P0.3 Rate limiting and abuse controls
-- **Status:** PARTIALLY IMPLEMENTED (2026-11-29). Local throttling is active; multi-worker enforcement remains incomplete. P0.2 remains BLOCKED and is not a dependency of this work package.
-- **Reuse/files:** Existing recovery lockout, auth/MFA dependencies and Settings; new backend/app/rate_limit.py; backend/app/config.py, main.py, routers/auth.py, security.py, backups.py; tests/test_rate_limit.py and focused test in tests/test_api.py.
-- **Depends on:** No database/schema dependency. No external store is configured in the current architecture. A shared counter backend or an explicit single-worker deployment constraint is still needed to satisfy multi-worker acceptance.
-- **Implemented:** Thread-safe bounded fixed-window counters expire/reset; configurable global and route-group limits; authenticated bearer requests key by validated JWT subject; unauthenticated requests key by peer IP; trusted proxy CIDRs gate X-Forwarded-For; login/register/recovery/MFA and expensive backup operations receive tighter buckets; HTTP 429 includes generic detail and Retry-After.
-- **Tests/acceptance:** PASSED focused tests for within/above limit, expiration/reset, different identity/user isolation, trusted/untrusted proxy chain, actual login 429/Retry-After and existing register/upload/verify/download behavior (6 passed). No secrets/codes are logged. Multi-worker sharing was not verified and is not provided by process-local counters.
-- **Limitations:** Counters are per process, lost on restart, and workers can each admit their own configured quota. Agent-authenticated requests use IP identity because middleware cannot safely derive the account from the opaque agent credential. Keep status PARTIALLY IMPLEMENTED until shared enforcement is available or deployment is limited to one worker and acceptance is adjusted.
+- **Status:** IMPLEMENTED (2026-11-29) for the enforced single-worker/single-instance deployment model. P0.2 remains BLOCKED and is not a dependency of this work package.
+- **Reuse/files:** Existing recovery lockout, auth/MFA dependencies, Settings and rate-limit middleware; safeguards in backend/app/startup.py, backend/app/main.py, backend/Dockerfile and docker-compose.yml; focused tests in backend/tests/test_rate_limit.py and tests/test_api.py.
+- **Depends on:** No database/schema dependency or external service. The supported deployment explicitly uses one API worker and one API instance.
+- **Implemented:** Existing thread-safe bounded fixed-window counters expire/reset; configurable global and route-group limits; valid bearer requests key by JWT subject; anonymous clients key by peer IP; trusted proxy CIDRs gate X-Forwarded-For; login/register/recovery/MFA and expensive backup operations have tighter buckets; generic 429 includes Retry-After. Startup rejects common worker environment settings above one. Docker pins Uvicorn to one worker and Compose's fixed container name prevents service scaling.
+- **Tests/acceptance:** PASSED nine focused middleware/worker-guard/API tests: within/above limit, expiry/reset and login cooldown recovery, different identity/user isolation, trusted/untrusted proxy chain, actual login 429/Retry-After, rejection of multi-worker environment settings at helper and application startup, acceptance of one worker, and existing register/upload/verify/download behavior. No credentials/codes are logged.
+- **Limitations:** Counters are process-local and reset on restart. Horizontal scaling is unsupported until a shared counter store is introduced. Custom launchers must honor the single-worker/single-instance requirement; startup checks common environment settings but cannot inspect every external supervisor's CLI flags. Agent-authenticated requests use IP identity because middleware cannot safely derive account ownership from an opaque credential. Compose YAML parsed successfully, but Docker CLI was unavailable for runtime scaling validation.
 - **Complexity:** Medium. **Priority:** P0. **Risk:** Misconfiguration can lock users out or enable denial of service.
 
 ### P0.4 Encryption claims and vault recovery assurance
@@ -393,7 +393,7 @@ These same five items are scheduled in the phases above; retain NEEDS VERIFICATI
 1. **Safety gate:** P0.1 isolate test artifacts. Do not run current backend suite until this passes.
 2. **Schema and signing evidence:** inspect actual schema states; test migration and report signing only in disposable environments (P0.2/P0.9).
 3. **Security design:** threat model, upload encryption matrix and secret boundaries (P0.4/P0.7); documentation can be its own small change.
-4. **Auth controls:** implement/test rate limiting, token/session policy and email verification separately (P0.3/P0.5/P0.8).
+4. **Auth controls:** P0.3 rate limiting is complete for the enforced single-worker/single-instance deployment; continue with token/session policy and email verification as separate packages (P0.5/P0.8).
 5. **Migration foundation:** explicit migrations after fresh/upgrade preservation tests (P0.2).
 6. **Recovery proof:** manual DB+objects+keys staging restore, then automate (P0.6, V3, V5).
 7. **Truthful capability/readiness:** align migration-plan API, readiness UI and docs (P1.1/P1.6/P2.13).

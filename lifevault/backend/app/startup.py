@@ -1,5 +1,32 @@
+import os
+import re
+
 from .config import settings
 from .storage import get_storage
+
+
+def validate_rate_limit_worker_configuration() -> None:
+    """Fail closed when common server settings request multiple workers."""
+
+    configured = []
+    for name in ("WEB_CONCURRENCY", "UVICORN_WORKERS"):
+        value = os.environ.get(name)
+        if value is not None:
+            try:
+                configured.append((name, int(value)))
+            except ValueError as exc:
+                raise RuntimeError(f"{name} must be set to 1; request counters are process-local") from exc
+
+    gunicorn_args = os.environ.get("GUNICORN_CMD_ARGS", "")
+    match = re.search(r"(?:--workers(?:=|\s+)|-w\s+)(\d+)", gunicorn_args)
+    if match:
+        configured.append(("GUNICORN_CMD_ARGS", int(match.group(1))))
+
+    for name, workers in configured:
+        if workers != 1:
+            raise RuntimeError(
+                f"{name} requests {workers} workers, but LifeVault rate limits require exactly one API worker"
+            )
 
 
 def validate_production_configuration() -> None:

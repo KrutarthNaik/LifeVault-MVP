@@ -23,8 +23,9 @@ logger = logging.getLogger("lifevault.rate_limit")
 class InMemoryRateLimiter:
     """Thread-safe fixed-window counters with bounded, expiring state."""
 
-    def __init__(self, max_entries: int = 50_000) -> None:
+    def __init__(self, max_entries: int = 50_000, clock=time.monotonic) -> None:
         self.max_entries = max(1, int(max_entries))
+        self._clock = clock
         self._counts: dict[tuple[str, str], tuple[float, int]] = {}
         self._lock = threading.Lock()
         self._operations = 0
@@ -43,7 +44,7 @@ class InMemoryRateLimiter:
         *,
         now: float | None = None,
     ) -> tuple[bool, int]:
-        current = time.monotonic() if now is None else now
+        current = self._clock() if now is None else now
         window = max(1, int(window_seconds))
         allowed_count = max(0, int(limit))
         key = (bucket, identity)

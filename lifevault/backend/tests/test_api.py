@@ -30,6 +30,29 @@ def _auth_headers():
     return {"Authorization": f"Bearer {registered.json()['access_token']}"}
 
 
+def test_login_rate_limit_returns_retry_after(monkeypatch):
+    from app.config import settings
+    from app.rate_limit import rate_limiter
+
+    rate_limiter.reset()
+    monkeypatch.setattr(settings, "rate_limit_login_requests", 1)
+    try:
+        first = client.post("/api/v1/auth/login", json={
+            "email": "rate-limit-missing@example.com",
+            "password": "not-the-password",
+        })
+        blocked = client.post("/api/v1/auth/login", json={
+            "email": "rate-limit-missing@example.com",
+            "password": "not-the-password",
+        })
+        assert first.status_code == 401
+        assert blocked.status_code == 429
+        assert int(blocked.headers["retry-after"]) >= 1
+        assert blocked.json()["detail"] == "Too many requests. Please try again later."
+    finally:
+        rate_limiter.reset()
+
+
 def _snapshot(headers, path, data, mtime=1730000000000):
     response = client.post("/api/v1/backups/snapshots", headers=headers, json={
         "files": [{"logical_path": path, "sha256": hashlib.sha256(data).hexdigest(), "size_bytes": len(data), "mtime_ms": mtime}],

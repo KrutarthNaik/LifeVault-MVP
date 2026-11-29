@@ -4,6 +4,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from .config import settings
 from .database import Base, engine, ensure_sqlite_schema
+from .rate_limit import RateLimitMiddleware, rate_limiter
 from .routers import auth, devices, backups, launch, security, vault, file_history, restore_workflows
 from .startup import validate_production_configuration, validate_storage_startup
 
@@ -24,6 +25,7 @@ app = FastAPI(
     version="0.1.0",
     lifespan=lifespan,
 )
+app.add_middleware(RateLimitMiddleware, config=settings, limiter=rate_limiter)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origin_list,

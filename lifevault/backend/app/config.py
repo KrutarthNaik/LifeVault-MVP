@@ -29,6 +29,21 @@ class Settings(BaseSettings):
     smtp_username: str = ""
     smtp_password: str = ""
     smtp_from: str = "LifeVault <noreply@lifevault.local>"
+    trusted_proxy_ips: str = ""
+    rate_limit_anonymous_requests: int = 120
+    rate_limit_authenticated_requests: int = 300
+    rate_limit_window_seconds: int = 60
+    rate_limit_login_requests: int = 10
+    rate_limit_login_window_seconds: int = 60
+    rate_limit_registration_requests: int = 5
+    rate_limit_registration_window_seconds: int = 3600
+    rate_limit_recovery_requests: int = 5
+    rate_limit_recovery_window_seconds: int = 3600
+    rate_limit_mfa_requests: int = 10
+    rate_limit_mfa_window_seconds: int = 300
+    rate_limit_resource_requests: int = 30
+    rate_limit_resource_window_seconds: int = 60
+    rate_limit_max_entries: int = 50000
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
